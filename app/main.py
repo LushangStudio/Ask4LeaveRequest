@@ -880,30 +880,28 @@ def watermarked_signature(content,label):
     canvas=Image.new('RGBA',(1100,420),'white')
     canvas.alpha_composite(source,((1100-source.width)//2,(420-source.height)//2))
     mask=Image.new('L',canvas.size,0); draw=ImageDraw.Draw(mask)
-    font=ImageFont.truetype(font_path(),44)
+    font=ImageFont.truetype(font_path(),52)
     lines=[]; current=''
     for char in label:
         if draw.textlength(current+char,font=font)>1030:
             lines.append(current);current=''
         current+=char
     lines.append(current)
-    line_height=52
+    line_height=60
     block_height=len(lines)*line_height
     for repeat in range(3):
         y=repeat*140+max(0,(140-block_height)//2)
         for line_index,line in enumerate(lines):
             width=draw.textlength(line,font=font)
             draw.text(((1100-width)/2,y+line_index*line_height),line,font=font,fill=255)
-    # A 6px grid has 4/9 as many dots as the previous 4px grid.
-    # Larger 4x5 glyph dots retain ~56% black coverage (formerly 3x3/4x4).
-    # Two-pixel background dots retain ~6% coverage for clearer 300ppi printing.
-    # All added pixels are opaque black; the pattern continues through the handwriting.
-    # Global binary thresholding retains both handwriting and watermark dots.
+    # At the 62mm print width, these 4px dots are about 2.7 printer pixels
+    # wide at 300ppi. A 16px pitch keeps background coverage at 6.25%.
+    # Use a finer grid with about 61% coverage for the watermark lettering.
     canvas=canvas.convert('RGB')
     target=canvas.load(); glyphs=mask.load()
     for y in range(canvas.height):
         for x in range(canvas.width):
-            if (x%6<4 and y%6<5 and glyphs[x,y]>=96) or (x%6==0 and y%6<2):
+            if (x%16<4 and y%16<4) or (x%7<5 and y%7<6 and glyphs[x,y]>=96):
                 target[x,y]=(0,0,0)
     output=io.BytesIO();canvas.save(output,format='PNG');return output.getvalue()
 
