@@ -1,4 +1,6 @@
 <script setup>
+import { t } from "../i18n.js";
+
 import {
   computed,
   defineAsyncComponent,
@@ -65,12 +67,12 @@ const canApprove = computed(
     confirmed.value,
 );
 const approvalHint = computed(() => {
-  if (props.busy) return "正在提交审批…";
-  if (!props.signatureVersion) return "请先保存个人签名。";
-  if (!preview.value && previewBusy.value) return "正在准备审批预览…";
-  if (!preview.value) return "请先加载审批预览，再勾选确认。";
-  if (!hasCurrentPreview.value) return "请先更新审批预览，再勾选确认。";
-  return "请先勾选确认。";
+  if (props.busy) return t("正在提交审批…");
+  if (!props.signatureVersion) return t("请先保存个人签名。");
+  if (!preview.value && previewBusy.value) return t("正在准备审批预览…");
+  if (!preview.value) return t("请先加载审批预览，再勾选确认。");
+  if (!hasCurrentPreview.value) return t("请先更新审批预览，再勾选确认。");
+  return t("请先勾选确认。");
 });
 function clearPreview() {
   previewGeneration++;
@@ -199,11 +201,11 @@ function approve() {
   });
 }
 const fileStatuses = {
-  not_started: "等待审批",
-  generating: "文件生成中",
-  ready: "文件已生成",
-  failed: "审批已通过，文件生成失败",
-  cancelled: "已撤回，不能继续操作",
+  not_started: t("等待审批"),
+  generating: t("文件生成中"),
+  ready: t("文件已生成"),
+  failed: t("审批已通过，文件生成失败"),
+  cancelled: t("已撤回，不能继续操作"),
 };
 </script>
 
@@ -219,18 +221,18 @@ const fileStatuses = {
   >
     <div class="dialog-header">
       <h2 id="request-detail-title">
-        {{ pendingReview ? "请假条审批预览" : "请假申请详情" }}
+        {{ pendingReview ? t("请假条审批预览") : t("请假申请详情") }}
         <span class="status" :class="request.status">{{
           statuses[request.status]
         }}</span>
       </h2>
       <button
         class="light"
-        aria-label="关闭详情"
+        :aria-label="t('关闭详情')"
         :disabled="busy"
         @click="dialog.close()"
       >
-        关闭
+        {{ t("关闭") }}
       </button>
     </div>
     <div class="dialog-body request-detail-body">
@@ -239,55 +241,87 @@ const fileStatuses = {
           {{ request.student.name }} · {{ request.student.student_number }}
         </h3>
         <p>
-          {{ request.student.class_name || "历史班级记录" }} ·
+          {{ request.student.class_name || t("历史班级记录") }} ·
           {{ request.student.major }}
         </p>
         <p v-if="!request.items.length">
-          {{ request.starts }} 至 {{ request.ends }}（历史起止日期申请）
+          {{
+            t("{p0} 至 {p1}（历史起止日期申请）", {
+              p0: request.starts,
+              p1: request.ends,
+            })
+          }}
         </p>
-        <p><strong>请假原因：</strong>{{ request.reason }}</p>
+        <p>
+          <strong>{{ t("请假原因：") }}</strong
+          >{{ request.reason }}
+        </p>
         <ol>
           <li v-for="(item, index) in request.items" :key="index">
             {{ item.day }} · {{ item.time }}<br />{{ item.title }}
           </li>
         </ol>
         <p>
-          生成方式：{{
-            request.layout === "combined" ? "合并生成" : "分别生成"
+          {{
+            t("生成方式：{p0}", {
+              p0: request.layout === "combined" ? t("合并生成") : t("分别生成"),
+            })
           }}
         </p>
-        <p>提交时间：{{ timestamp(request.created) }}</p>
+        <p>{{ t("提交时间：{p0}", { p0: timestamp(request.created) }) }}</p>
         <p v-if="request.approval">
-          审批人：{{ request.approval.approver }} ·
-          {{ timestamp(request.approval.at) }}<br />审批意见：{{
-            request.approval.opinion ||
-            (request.approval.outcome === "approved" ? "同意" : "未填写")
+          {{
+            t("审批人：{p0} · {p1}", {
+              p0: request.approval.approver,
+              p1: timestamp(request.approval.at),
+            })
+          }}<br />{{
+            t("审批意见：{p0}", {
+              p0:
+                request.approval.opinion ||
+                (request.approval.outcome === "approved"
+                  ? t("同意")
+                  : t("未填写")),
+            })
           }}
         </p>
         <details v-if="request.history?.length">
-          <summary>历史审批与撤回（{{ request.history.length }} 次）</summary>
+          <summary>
+            {{ t("历史审批与撤回（{p0} 次）", { p0: request.history.length }) }}
+          </summary>
           <p v-for="entry in request.history" :key="entry.withdrawal.at">
-            {{ entry.approval.approver }} 于
-            {{ timestamp(entry.approval.at) }} 通过：{{
-              entry.approval.opinion || "同意"
-            }}<br />
-            {{ entry.withdrawal.actor }} 于
-            {{ timestamp(entry.withdrawal.at) }} 撤回至待审批：{{
-              entry.withdrawal.reason || "未填写原因"
+            {{
+              t("{p0} 于 {p1} 通过：{p2}", {
+                p0: entry.approval.approver,
+                p1: timestamp(entry.approval.at),
+                p2: entry.approval.opinion || t("同意"),
+              })
+            }}<br />{{
+              t("{p0} 于 {p1} 撤回至待审批：{p2}", {
+                p0: entry.withdrawal.actor,
+                p1: timestamp(entry.withdrawal.at),
+                p2: entry.withdrawal.reason || t("未填写原因"),
+              })
             }}
           </p>
         </details>
         <p v-if="request.withdrawal">
-          撤回人：{{ request.withdrawal.actor }} ·
-          {{ timestamp(request.withdrawal.at) }}<br />撤回原因：{{
-            request.withdrawal.reason || "未填写"
+          {{
+            t("撤回人：{p0} · {p1}", {
+              p0: request.withdrawal.actor,
+              p1: timestamp(request.withdrawal.at),
+            })
+          }}<br />{{
+            t("撤回原因：{p0}", {
+              p0: request.withdrawal.reason || t("未填写"),
+            })
           }}
         </p>
         <p>{{ fileStatuses[request.file_status] }}</p>
         <div v-if="request.attachments?.length">
-          <h3>申请附件</h3>
+          <h3>{{ t("申请附件") }}</h3>
           <p class="caption">
-            保留至 {{ request.attachments_retained_through }}
+            {{ t("保留至 {p0}", { p0: request.attachments_retained_through }) }}
           </p>
           <ul>
             <li v-for="attachment in request.attachments" :key="attachment.id">
@@ -305,7 +339,7 @@ const fileStatuses = {
           </ul>
         </div>
         <p v-else-if="request.attachments_expired" class="caption">
-          已超过附件保留期限。
+          {{ t("已超过附件保留期限。") }}
         </p>
       </section>
       <section
@@ -320,30 +354,35 @@ const fileStatuses = {
             :disabled="previewBusy"
             @click="viewDocument(doc)"
           >
-            查看 PDF {{ request.documents.indexOf(doc) + 1 }}
+            {{ t("查看 PDF {p0}", { p0: request.documents.indexOf(doc) + 1 }) }}
           </button>
         </div>
         <p v-if="pendingReview && !signatureVersion" class="caption">
-          请先保存个人签名，再预览和通过申请。驳回无需签名。
+          {{ t("请先保存个人签名，再预览和通过申请。驳回无需签名。") }}
         </p>
         <div v-if="previewBusy" role="status">
-          <p v-if="!transfer">正在准备请假条…</p>
+          <p v-if="!transfer">{{ t("正在准备请假条…") }}</p>
           <template v-else
             ><p>
-              正在接收 PDF {{ transfer.index }}/{{ transfer.count }} ·
-              {{ Math.ceil(transfer.loaded / 1024) }} KB
+              {{
+                t("正在接收 PDF {p0}/{p1} · {p2} KB", {
+                  p0: transfer.index,
+                  p1: transfer.count,
+                  p2: Math.ceil(transfer.loaded / 1024),
+                })
+              }}
             </p>
             <progress
-              aria-label="PDF 接收进度"
+              :aria-label="t('PDF 接收进度')"
               :value="transfer.total ? transfer.loaded : undefined"
               :max="transfer.total || 1"
           /></template>
         </div>
         <p v-if="previewError" role="alert" class="inline-error">
           {{ previewError }}
-          <span v-if="pendingReview && preview"
-            >PDF 获取失败不影响审批，可核对左侧申请信息后签署。</span
-          >
+          <span v-if="pendingReview && preview">{{
+            t("PDF 获取失败不影响审批，可核对左侧申请信息后签署。")
+          }}</span>
         </p>
         <template v-if="previewUrls.length">
           <div v-if="previewUrls.length > 1" class="preview-tabs">
@@ -353,7 +392,12 @@ const fileStatuses = {
               :class="{ light: selected !== index }"
               @click="choosePreview(index)"
             >
-              请假条 {{ index + 1 }} {{ seen.has(index) ? "✓" : "" }}
+              {{
+                t("请假条 {p0} {p1}", {
+                  p0: index + 1,
+                  p1: seen.has(index) ? "✓" : "",
+                })
+              }}
             </button>
           </div>
           <PdfPreview
@@ -376,11 +420,11 @@ const fileStatuses = {
             :filename="
               viewingDocument?.name ||
               preview?.filenames?.[selected] ||
-              '请假条.pdf'
+              t('请假条.pdf')
             "
           />
           <p v-if="preview?.watermark" class="caption">
-            签名水印：{{ preview.watermark }}
+            {{ t("签名水印：{p0}", { p0: preview.watermark }) }}
           </p>
         </template>
       </section>
@@ -388,12 +432,13 @@ const fileStatuses = {
     <div class="dialog-footer">
       <template v-if="pendingReview">
         <label class="opinion-field"
-          >审批意见（驳回时必填）<textarea
+          >{{ t("审批意见（驳回时必填）")
+          }}<textarea
             v-model="opinion"
             maxlength="2000"
             rows="2"
             :disabled="busy"
-            aria-label="审批意见"
+            :aria-label="t('审批意见')"
           ></textarea>
         </label>
         <div class="approval-controls">
@@ -402,7 +447,7 @@ const fileStatuses = {
               v-model="confirmed"
               type="checkbox"
               :disabled="busy || !signatureVersion || !hasCurrentPreview"
-            />我已核对申请信息并确认使用当前签名签署</label
+            />{{ t("我已核对申请信息并确认使用当前签名签署") }}</label
           >
           <div class="actions">
             <button
@@ -411,9 +456,11 @@ const fileStatuses = {
               :disabled="busy || previewBusy || !signatureVersion"
               @click="openPreview"
             >
-              {{ preview ? "更新审批预览" : "加载审批预览" }}
+              {{ preview ? t("更新审批预览") : t("加载审批预览") }}
             </button>
-            <button v-if="canApprove" @click="approve">确认通过并签署</button>
+            <button v-if="canApprove" @click="approve">
+              {{ t("确认通过并签署") }}
+            </button>
             <span v-else class="caption" role="status">{{ approvalHint }}</span>
             <button
               class="danger"
@@ -426,7 +473,7 @@ const fileStatuses = {
                 })
               "
             >
-              驳回申请
+              {{ t("驳回申请") }}
             </button>
           </div>
         </div>
@@ -439,7 +486,7 @@ const fileStatuses = {
           :disabled="busy"
           @click="emit('retry', request.id)"
         >
-          重新生成文件
+          {{ t("重新生成文件") }}
         </button>
         <button
           v-if="canWithdraw"
@@ -447,12 +494,12 @@ const fileStatuses = {
           :disabled="busy"
           @click="withdrawalDialog.showModal()"
         >
-          {{ role === "student" ? "撤回申请" : "撤回" }}
+          {{ role === "student" ? t("撤回申请") : t("撤回") }}
         </button>
         <span
           v-if="!canWithdraw && request.file_status !== 'failed'"
           class="caption"
-          >当前申请只读</span
+          >{{ t("当前申请只读") }}</span
         >
       </div>
     </div>
@@ -462,17 +509,20 @@ const fileStatuses = {
       aria-labelledby="withdraw-title"
     >
       <h2 id="withdraw-title">
-        {{ role === "student" ? "撤回申请" : "撤回请假条" }}
+        {{ role === "student" ? t("撤回申请") : t("撤回请假条") }}
       </h2>
       <p>
         {{
           role === "student"
-            ? "撤回后保留记录，不能继续审批。"
-            : "撤回后回到待审批，可重新通过或驳回；保留历史审批记录，原 PDF 立即失效。"
+            ? t("撤回后保留记录，不能继续审批。")
+            : t(
+                "撤回后回到待审批，可重新通过或驳回；保留历史审批记录，原 PDF 立即失效。",
+              )
         }}
       </p>
       <label
-        >撤回原因（选填）<textarea
+        >{{ t("撤回原因（选填）")
+        }}<textarea
           v-model="withdrawalReason"
           maxlength="2000"
           :disabled="busy"
@@ -491,8 +541,10 @@ const fileStatuses = {
             });
           "
         >
-          确认撤回</button
-        ><button class="light" @click="withdrawalDialog.close()">取消</button>
+          {{ t("确认撤回") }}</button
+        ><button class="light" @click="withdrawalDialog.close()">
+          {{ t("取消") }}
+        </button>
       </div>
     </dialog>
   </dialog>

@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 function classRecord(row) {
   return {
     class_id: row.class_id,
@@ -18,7 +20,7 @@ function changes(previous, current, key, normalize) {
   const after = current.map(normalize);
   const ids = new Set(after.map((row) => row[key]));
   if (ids.size !== after.length)
-    throw new Error("班级或学号重复，请修正后保存");
+    throw new Error(t("班级或学号重复，请修正后保存"));
   return {
     upsert: after.filter(
       (row) => JSON.stringify(row) !== JSON.stringify(before.get(row[key])),

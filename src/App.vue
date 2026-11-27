@@ -1,4 +1,6 @@
 <script setup>
+import { t, locale } from "./i18n.js";
+
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { api, apiUrl } from "./api.js";
 import LeaveForm from "./components/LeaveForm.vue";
@@ -25,7 +27,7 @@ const filterError = computed(() =>
   filterDraft.starts &&
   filterDraft.ends &&
   filterDraft.starts > filterDraft.ends
-    ? "开始日期不能晚于结束日期"
+    ? t("开始日期不能晚于结束日期")
     : "",
 );
 function applyReviewFilters() {
@@ -65,18 +67,31 @@ function batchApprove({ ids, opinion }) {
       signature_version: signatureVersion.value,
     });
     await loadRecords();
-    message.value = `已通过 ${result.approved} 份申请。`;
+    message.value = t("已通过 {p0} 份申请。", { p0: result.approved });
   });
 }
 function batchExport(ids) {
   return run(async () => {
     const zip = await api("requests/batch-export", { ids });
     if (!(zip instanceof Blob))
-      throw new Error("未收到 PDF 压缩包，请刷新后重试");
+      throw new Error(t("未收到 PDF 压缩包，请刷新后重试"));
     const url = URL.createObjectURL(zip);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "请假条.zip";
+    link.download = t("请假条.zip");
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  });
+}
+function batchRecords(ids) {
+  return run(async () => {
+    const file = await api("requests/batch-records", { ids, locale });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = t("请假记录表.csv");
     document.body.append(link);
     link.click();
     link.remove();
@@ -91,10 +106,10 @@ const runtime = ref({
 });
 const loginHint = computed(() =>
   runtime.value.demo_login
-    ? "请选择演示身份开始体验。"
+    ? t("请选择演示身份开始体验。")
     : runtime.value.uis_login
-      ? "请使用复旦UIS登录。"
-      : "请通过运维提供的测试登录链接进入。",
+      ? t("请使用复旦UIS登录。")
+      : t("请通过运维提供的测试登录链接进入。"),
 );
 const profile = computed(() =>
   user.value
@@ -178,7 +193,7 @@ function submit(payload) {
       formVersion.value++;
       await loadRecords();
       studentTab.value = "records";
-      message.value = "申请已提交，等待辅导员审批。";
+      message.value = t("申请已提交，等待辅导员审批。");
     },
     { messageTarget: formMessage },
   );
@@ -187,7 +202,7 @@ function decide({ id, outcome, opinion, preview_id }) {
   return run(async () => {
     await api(`requests/${id}/decision`, { outcome, opinion, preview_id });
     await loadRecords();
-    message.value = "审批结果已保存";
+    message.value = t("审批结果已保存");
   });
 }
 function retry(id) {
@@ -206,8 +221,8 @@ function withdraw({ id, reason, approval_at }) {
     await loadRecords();
     message.value =
       viewRole.value === "counselor"
-        ? "已退回待审批，原 PDF 失效，历史记录保留。"
-        : "已撤回，历史记录保留。";
+        ? t("已退回待审批，原 PDF 失效，历史记录保留。")
+        : t("已撤回，历史记录保留。");
   });
 }
 function logout() {
@@ -269,21 +284,24 @@ onMounted(async () => {
         </div>
         <div>
           <p>STUDENT AFFAIRS DESK</p>
-          <h1>电子请假工作台</h1>
+          <h1>{{ t("电子请假工作台") }}</h1>
         </div>
       </div>
       <div class="header-actions">
-        <a v-if="user?.is_admin" class="button outline" href="class-management/"
-          >班级管理</a
+        <a
+          v-if="user?.is_admin"
+          class="button outline"
+          href="class-management/"
+          >{{ t("班级管理") }}</a
         >
-        <a class="button outline" :href="runtime.app_list_url"
-          >← 返回应用列表</a
-        >
+        <a class="button outline" :href="runtime.app_list_url">{{
+          t("← 返回应用列表")
+        }}</a>
         <label v-if="user?.roles?.length > 1" class="role-switch"
-          >当前视角
-          <select v-model="viewRole" :disabled="busy" @change="changeView">
-            <option value="student">学生</option>
-            <option value="counselor">辅导员</option>
+          >{{ t("当前视角")
+          }}<select v-model="viewRole" :disabled="busy" @change="changeView">
+            <option value="student">{{ t("学生") }}</option>
+            <option value="counselor">{{ t("辅导员") }}</option>
           </select>
         </label>
         <AccountMenu v-if="user" :user="user" :busy="busy" @logout="logout" />
@@ -291,10 +309,10 @@ onMounted(async () => {
           v-else-if="runtime.uis_login"
           class="button"
           :href="apiUrl('auth/login')"
-          >使用复旦UIS登录</a
+          >{{ t("使用复旦UIS登录") }}</a
         >
         <span v-else class="tag">{{
-          runtime.demo_login ? "本地演示" : "测试联调"
+          runtime.demo_login ? t("本地演示") : t("测试联调")
         }}</span>
       </div>
     </div>
@@ -305,11 +323,13 @@ onMounted(async () => {
         <small>{{
           viewRole === "counselor" ? "APPROVAL WORKSPACE" : "LEAVE REQUEST"
         }}</small>
-        <h2>{{ viewRole === "counselor" ? "审批与签署" : "申请与进度" }}</h2>
-        <p>课程、活动与其他事项统一申请，审批后生成签名文书。</p>
+        <h2>
+          {{ viewRole === "counselor" ? t("审批与签署") : t("申请与进度") }}
+        </h2>
+        <p>{{ t("课程、活动与其他事项统一申请，审批后生成签名文书。") }}</p>
       </div>
       <div v-if="runtime.demo_login" class="identity">
-        <label for="identity">当前演示身份</label>
+        <label for="identity">{{ t("当前演示身份") }}</label>
         <select id="identity" v-model="identity" :disabled="busy">
           <option
             v-for="person in identities"
@@ -319,19 +339,21 @@ onMounted(async () => {
             {{ person.name }} ·
             {{
               person.role === "both"
-                ? "学生兼辅导员"
+                ? t("学生兼辅导员")
                 : person.role === "student"
-                  ? "学生"
-                  : "辅导员"
+                  ? t("学生")
+                  : t("辅导员")
             }}
           </option>
         </select>
-        <button id="login" :disabled="busy" @click="login">切换身份</button>
+        <button id="login" :disabled="busy" @click="login">
+          {{ t("切换身份") }}
+        </button>
       </div>
       <div v-else-if="user" class="workspace-summary">
         <strong>{{ records.length }}</strong
         ><span>{{
-          viewRole === "counselor" ? "份班级申请" : "份我的申请"
+          viewRole === "counselor" ? t("份班级申请") : t("份我的申请")
         }}</span>
       </div>
     </section>
@@ -340,10 +362,13 @@ onMounted(async () => {
       class="notice"
     >
       {{
-        user?.auth_provider === "test" || runtime.mode === "test"
-          ? "测试联调环境"
-          : "演示环境"
-      }}仅使用虚构数据，生成文件不是正式请假凭证。
+        t("{p0}仅使用虚构数据，生成文件不是正式请假凭证。", {
+          p0:
+            user?.auth_provider === "test" || runtime.mode === "test"
+              ? t("测试联调环境")
+              : t("演示环境"),
+        })
+      }}
     </div>
     <FeedbackDialog :message="message" @close="message = ''" />
     <SignatureEditor
@@ -355,7 +380,7 @@ onMounted(async () => {
       v-if="user && viewRole === 'student'"
       class="student-tabs"
       role="tablist"
-      aria-label="学生工作台"
+      :aria-label="t('学生工作台')"
     >
       <button
         id="apply-tab"
@@ -369,7 +394,7 @@ onMounted(async () => {
         "
         @click="studentTab = 'apply'"
       >
-        新建请假申请
+        {{ t("新建请假申请") }}
       </button>
       <button
         id="records-tab"
@@ -383,7 +408,7 @@ onMounted(async () => {
         "
         @click="studentTab = 'records'"
       >
-        我的申请（{{ records.length }}）
+        {{ t("我的申请（{p0}）", { p0: records.length }) }}
       </button>
     </nav>
     <div class="workspace single-column" :aria-busy="busy">
@@ -414,7 +439,7 @@ onMounted(async () => {
       >
         <div class="section-title">
           <h2 id="list-title">
-            {{ viewRole === "counselor" ? "我负责的申请" : "我的申请" }}
+            {{ viewRole === "counselor" ? t("我负责的申请") : t("我的申请") }}
           </h2>
           <button
             id="refresh"
@@ -422,7 +447,7 @@ onMounted(async () => {
             :disabled="busy"
             @click="run(loadRecords)"
           >
-            刷新
+            {{ t("刷新") }}
           </button>
         </div>
         <form
@@ -431,24 +456,21 @@ onMounted(async () => {
           @submit.prevent
         >
           <label class="review-search"
-            >搜索申请<input
+            >{{ t("搜索申请")
+            }}<input
               v-model="filterDraft.query"
               type="search"
               maxlength="100"
-              placeholder="姓名、事项或请假原因"
+              :placeholder="t('姓名、事项或请假原因')"
               :disabled="busy"
           /></label>
           <label
-            >请假开始日期<input
-              v-model="filterDraft.starts"
-              type="date"
-              :disabled="busy"
+            >{{ t("请假开始日期")
+            }}<input v-model="filterDraft.starts" type="date" :disabled="busy"
           /></label>
           <label
-            >请假结束日期<input
-              v-model="filterDraft.ends"
-              type="date"
-              :disabled="busy"
+            >{{ t("请假结束日期")
+            }}<input v-model="filterDraft.ends" type="date" :disabled="busy"
           /></label>
           <div class="actions">
             <button
@@ -456,7 +478,7 @@ onMounted(async () => {
               :disabled="busy || !!filterError"
               @click="applyReviewFilters"
             >
-              搜索
+              {{ t("搜索") }}
             </button>
             <button
               type="button"
@@ -464,7 +486,7 @@ onMounted(async () => {
               :disabled="busy"
               @click="clearReviewFilterDraft"
             >
-              清空条件
+              {{ t("清空条件") }}
             </button>
           </div>
           <p v-if="filterError" class="inline-error" role="alert">
@@ -478,14 +500,16 @@ onMounted(async () => {
               v-if="runtime.uis_login"
               class="button"
               :href="apiUrl('auth/login')"
-              >使用复旦UIS登录</a
+              >{{ t("使用复旦UIS登录") }}</a
             >
           </div>
           <div
             v-else-if="!records.length && viewRole !== 'counselor'"
             class="empty"
           >
-            暂时没有申请<br /><small>提交后可在这里查看处理进度</small>
+            {{ t("暂时没有申请") }}<br /><small>{{
+              t("提交后可在这里查看处理进度")
+            }}</small>
           </div>
           <RequestList
             v-else
@@ -499,6 +523,7 @@ onMounted(async () => {
             @page="changeReviewPage"
             @batch-approve="batchApprove"
             @batch-export="batchExport"
+            @batch-records="batchRecords"
             @decision="decide"
             @retry="retry"
             @withdraw="withdraw"
@@ -507,5 +532,5 @@ onMounted(async () => {
       </section>
     </div>
   </main>
-  <footer>路上工作室 · Lushang Studio</footer>
+  <footer>{{ t("路上工作室 · Lushang Studio") }}</footer>
 </template>

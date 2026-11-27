@@ -145,3 +145,44 @@ def test_batch_records_jobs_and_rolls_back_on_mid_batch_error(client, monkeypatc
         for rid in ids:
             assert db.get(m.Request, rid).file_status == 'generating'
             assert db.get(m.PDFJob, rid).state == 'queued'
+
+
+def test_batch_records_csv_all_states_localization_and_permissions(client):
+    import csv
+    login(client)
+    ids = [submit(client, mode_payload('items'))['id'] for _ in range(4)]
+    login(client, 'student-b')
+    other = submit(client)['id']
+    with Session(m.engine) as db:
+        for rid, status in zip(ids, ['pending', 'approved', 'rejected', 'withdrawn']):
+            row = db.get(m.Request, rid)
+            row.status = status
+            row.snapshot = {**row.snapshot, 'student_number': '00123456789'}
+        db.get(m.Request, ids[0]).reason = '=HYPERLINK("example")'
+        db.get(m.Request, ids[1]).reason = '含逗号,换行\n及引号"的理由'
+        db.commit()
+    login(client, 'counselor-a')
+    response = client.post('/api/requests/batch-records', json={'ids': ids[::-1]})
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['content-type'].startswith('text/csv')
+    assert response.content.startswith(b'\xef\xbb\xbf')
+    records = list(csv.DictReader(io.StringIO(response.content.decode('utf-8-sig'))))
+    assert [row['申请编号'] for row in records] == ids[::-1]
+    assert {row['申请状态'] for row in records} == {'待审批', '已通过', '已驳回', '学生已撤回'}
+    assert records[-1]['请假原因'] == '\'=HYPERLINK("example")'
+    assert records[-2]['请假原因'] == '含逗号,换行\n及引号"的理由'
+    assert all(row['学号'] == '00123456789' for row in records)
+    assert '组织行为学' in records[0]['请假事项（日期 / 时间 / 名称）']
+    assert '志愿者活动' in records[0]['请假事项（日期 / 时间 / 名称）']
+    assert records[0]['提交时间'] and records[0]['审批人'] == ''
+    response = client.post('/api/requests/batch-records', json={'ids': [ids[2]], 'locale': 'en'})
+    exported = list(csv.DictReader(io.StringIO(response.content.decode('utf-8-sig'))))
+    assert exported[0]['Status'] == 'Rejected'
+    assert exported[0]['Name'] == 'student-a'
+    assert client.post('/api/requests/batch-records', json={'ids': [ids[0], other]}).status_code == 404
+    assert client.post('/api/requests/batch-records', json={'ids': []}).status_code == 422
+    login(client, 'counselor-b')
+    assert client.post('/api/requests/batch-records', json={'ids': ids}).status_code == 404
+    login(client)
+    assert client.post('/api/requests/batch-records', json={'ids': ids}).status_code == 403

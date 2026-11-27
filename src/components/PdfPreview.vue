@@ -1,4 +1,6 @@
 <script setup>
+import { t } from "../i18n.js";
+
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { getDocument, PDFWorker } from "pdfjs-dist/build/pdf.mjs";
 import { pdfErrorDetail } from "../pdf-errors.js";
@@ -107,7 +109,9 @@ async function render() {
   } catch (e) {
     if (version !== generation) return;
     loading.value = false;
-    error.value = `PDF 预览失败：${pdfErrorDetail(e)}。可重试或下载查看；不影响审批。`;
+    error.value = t("PDF 预览失败：{p0}。可重试或下载查看；不影响审批。", {
+      p0: pdfErrorDetail(e),
+    });
     console.warn("PDF preview failed", pdfErrorDetail(e));
     emit("error", url);
     dispose(session);
@@ -123,21 +127,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pdf-toolbar">
-    <span>{{ pages.length ? `${pages.length} 页` : "请假条 PDF" }}</span>
+    <span>{{
+      pages.length ? t("{p0} 页", { p0: pages.length }) : t("请假条 PDF")
+    }}</span>
     <div class="actions">
       <button
         class="light"
         :disabled="loading || zoom <= 0.5"
-        aria-label="缩小 PDF"
+        :aria-label="t('缩小 PDF')"
         @click="zoom -= 0.25"
       >
         −</button
       ><button class="light" :disabled="loading" @click="zoom = 1">
-        适应宽度</button
+        {{ t("适应宽度") }}</button
       ><button
         class="light"
         :disabled="loading || zoom >= 2"
-        aria-label="放大 PDF"
+        :aria-label="t('放大 PDF')"
         @click="zoom += 0.25"
       >
         ＋
@@ -148,13 +154,17 @@ onBeforeUnmount(() => {
     ref="holder"
     class="pdf-pages"
     role="region"
-    aria-label="请假条 PDF 页面"
+    :aria-label="t('请假条 PDF 页面')"
     :aria-busy="loading"
   >
-    <p v-if="loading" class="muted" role="status">正在渲染 PDF 页面…</p>
+    <p v-if="loading" class="muted" role="status">
+      {{ t("正在渲染 PDF 页面…") }}
+    </p>
     <p v-if="error" class="inline-error" role="alert">
       {{ error }}
-      <button type="button" class="light" @click="render">重试预览</button>
+      <button type="button" class="light" @click="render">
+        {{ t("重试预览") }}
+      </button>
     </p>
     <figure v-for="number in pages" :key="`${url}-${number}`">
       <canvas
@@ -162,9 +172,11 @@ onBeforeUnmount(() => {
           (element) =>
             element ? canvases.set(number, element) : canvases.delete(number)
         "
-        :aria-label="`请假条 PDF 第 ${number} 页`"
+        :aria-label="t('请假条 PDF 第 {p0} 页', { p0: number })"
       ></canvas>
-      <figcaption>第 {{ number }} / {{ pages.length }} 页</figcaption>
+      <figcaption>
+        {{ t("第 {p0} / {p1} 页", { p0: number, p1: pages.length }) }}
+      </figcaption>
     </figure>
   </div>
 </template>

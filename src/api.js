@@ -1,3 +1,4 @@
+import { t, locale, localizeError } from "./i18n.js";
 import { readPdf } from "./pdf-transfer.js";
 // Relative to the page so both / and the Home proxy's /leave/ work.
 const apiBase = new URL(
@@ -10,7 +11,10 @@ export function apiUrl(path) {
 }
 
 export async function pdfBlob(path, { signal, onProgress } = {}) {
-  const response = await fetch(apiUrl(path), { signal });
+  const response = await fetch(apiUrl(path), {
+    signal,
+    headers: { "Accept-Language": locale },
+  });
   const blob = await readPdf(response, onProgress);
   return { blob, url: URL.createObjectURL(blob) };
 }
@@ -26,22 +30,32 @@ export async function api(
 ) {
   const response = await fetch(new URL(path, apiBase), {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: {
+      "Accept-Language": locale,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (response.ok && response.headers.get("content-type") === "application/zip")
+  if (
+    response.ok &&
+    /^(application\/zip|text\/csv)\b/.test(
+      response.headers.get("content-type") || "",
+    )
+  )
     return response.blob();
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data?.detail;
     const message =
       typeof detail === "string"
-        ? detail
+        ? localizeError(detail)
         : Array.isArray(detail)
           ? detail
-              .map((item) => item.msg.replace(/^Value error,\s*/, ""))
+              .map((item) =>
+                localizeError(item.msg.replace(/^Value error,\s*/, "")),
+              )
               .join("\n")
-          : `请求失败（${response.status}），请稍后重试`;
+          : t("请求失败（{p0}），请稍后重试", { p0: response.status });
     const error = new Error(message);
     error.status = response.status;
     throw error;

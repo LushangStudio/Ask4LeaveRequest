@@ -29,7 +29,8 @@ def test_formal_document_prose_and_item_scope(client,layout,single_item,count,ta
         assert '学号：student-a' in text and '辅导员签字：' in text
         assert '姓名：' not in text and '请假期间：' not in text and '审批时间：' not in text
         assert ('请假以下事项：' in text)==table
-        assert ('特此证明。' in text)==(not table)
+        assert ('望批准。' in text)==(not table)
+        assert '特此证明' not in text
         assert len(pdf.pages)==1
     if layout=='separate':
         assert '组织行为学' in texts[0] and '志愿者活动' not in texts[0]

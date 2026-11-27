@@ -1,13 +1,16 @@
+import { t, localizeError } from "./i18n.js";
 // Progress measures transfer to this page, not completion of the OS save dialog.
 export async function readPdf(response, onProgress = () => {}) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new Error(
-      typeof data?.detail === "string" ? data.detail : "PDF 加载失败，请重试",
+      typeof data?.detail === "string"
+        ? localizeError(data.detail)
+        : t("PDF 加载失败，请重试"),
     );
   }
   if (!response.headers.get("content-type")?.includes("application/pdf")) {
-    throw new Error("服务器未返回 PDF，请刷新页面并重新登录后重试");
+    throw new Error(t("服务器未返回 PDF，请刷新页面并重新登录后重试"));
   }
   const length = Number(response.headers.get("content-length"));
   const total =
@@ -32,7 +35,7 @@ export async function readPdf(response, onProgress = () => {}) {
   } finally {
     reader.releaseLock();
   }
-  if (!loaded) throw new Error("PDF 文件为空，请重试");
+  if (!loaded) throw new Error(t("PDF 文件为空，请重试"));
   onProgress({ loaded, total: loaded });
   return new Blob(chunks, { type: "application/pdf" });
 }

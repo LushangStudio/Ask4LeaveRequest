@@ -1,4 +1,6 @@
 <script setup>
+import { t } from "../i18n.js";
+
 import { ref, watch } from "vue";
 import { api } from "../api.js";
 const props = defineProps({
@@ -82,7 +84,7 @@ load();
         @change="choose"
       >
         <option value="">
-          {{ placeholder || (required ? "请选择班级" : "全部") }}
+          {{ placeholder || (required ? t("请选择班级") : t("全部")) }}
         </option>
         <option
           v-if="modelValue && !options.some((row) => row.value === modelValue)"
@@ -91,7 +93,7 @@ load();
           {{
             selectedLabel ||
             initialLabel ||
-            (kind === "majors" ? modelValue : "已选班级")
+            (kind === "majors" ? modelValue : t("已选班级"))
           }}
         </option>
         <option v-for="row in options" :key="row.value" :value="row.value">
@@ -100,13 +102,13 @@ load();
       </select></label
     >
     <details>
-      <summary>搜索 / 翻页选择</summary>
+      <summary>{{ t("搜索 / 翻页选择") }}</summary>
       <div class="actions">
         <input
           v-model="query"
-          :aria-label="'搜索' + label"
+          :aria-label="t('搜索') + label"
           :disabled="disabled"
-          placeholder="输入名称搜索"
+          :placeholder="t('输入名称搜索')"
           @keydown.enter.prevent="search"
         /><button
           type="button"
@@ -114,7 +116,7 @@ load();
           :disabled="disabled || busy"
           @click="search"
         >
-          搜索
+          {{ t("搜索") }}
         </button>
       </div>
       <div class="actions">
@@ -127,7 +129,7 @@ load();
             load();
           "
         >
-          上一页</button
+          {{ t("上一页") }}</button
         ><span>{{ page }} / {{ pages }}</span
         ><button
           type="button"
@@ -138,7 +140,7 @@ load();
             load();
           "
         >
-          下一页
+          {{ t("下一页") }}
         </button>
       </div>
     </details>

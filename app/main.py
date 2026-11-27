@@ -7,6 +7,7 @@ import os
 import secrets
 import uuid
 import zipfile
+import csv
 import base64
 import binascii
 import warnings
@@ -956,7 +957,7 @@ def render_pdf(row,decision,items,signature=None,draft=False):
                                   ('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
         story.append(table)
     else:
-        story.append(p('特此证明。',closing))
+        story.append(p('望批准。',closing))
     image=(PDFImage(io.BytesIO(signature),width=62*mm,height=23.67*mm) if signature else p('历史审批未留存签名',cell))
     signature_row=Table([[p('辅导员签字：',signing),image]],colWidths=[41*mm,62*mm],hAlign='RIGHT')
     signature_row.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),
@@ -1074,6 +1075,10 @@ class BatchApprovalInput(BatchSelection):
     opinion: str = Field(default='', max_length=2000)
 
 
+class BatchRecordsInput(BatchSelection):
+    locale: Literal['zh', 'en'] = 'zh'
+
+
 def batch_requests(db, user, ids, *, lock=False):
     require_counselor(user)
     request_ids = [str(rid) for rid in ids]
@@ -1138,6 +1143,52 @@ def batch_export(body: BatchSelection, db: Session = Depends(db_session), user: 
         raise HTTPException(409, '部分 PDF 尚不可用，请刷新列表')
     return Response(output.getvalue(), media_type='application/zip', headers={
         'Content-Disposition': 'attachment; filename="leave-documents.zip"',
+    })
+
+
+@app.post('/api/requests/batch-records')
+def batch_records(body: BatchRecordsInput, db: Session = Depends(db_session), user: Person = Depends(current_user)):
+    rows = batch_requests(db, user, body.ids)
+    english = body.locale == 'en'
+    headers = (
+        ['Request ID', 'Name', 'Student ID', 'Class', 'Department', 'Year', 'Major',
+         'Start date', 'End date', 'Items (date / time / title)', 'Reason', 'Status',
+         'Submitted at', 'Reviewed by', 'Reviewed at', 'Review comments'] if english else
+        ['申请编号', '姓名', '学号', '班级', '院系', '年级', '专业', '请假开始日期', '请假结束日期',
+         '请假事项（日期 / 时间 / 名称）', '请假原因', '申请状态', '提交时间', '审批人', '审批时间', '审批意见']
+    )
+    statuses = {
+        'pending': ('待审批', 'Pending'), 'approved': ('已通过', 'Approved'),
+        'rejected': ('已驳回', 'Rejected'), 'withdrawn': ('学生已撤回', 'Withdrawn by student'),
+        'revoked': ('辅导员已撤回', 'Revoked by counselor'),
+    }
+
+    def cell(value):
+        value = '' if value is None else str(value)
+        # CSV quoting alone does not stop spreadsheet formula execution.
+        if value.lstrip().startswith(('=', '+', '-', '@')) or value.startswith(('\t', '\r', '\n')):
+            return "'" + value
+        return value
+
+    def local_time(value):
+        return datetime.fromisoformat(value).astimezone(ZoneInfo('Asia/Shanghai')).strftime('%Y-%m-%d %H:%M:%S') if value else ''
+
+    output = io.StringIO(newline='')
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    for row in rows:
+        student = row.snapshot
+        items = db.scalars(select(Item).where(Item.request_id == row.id).order_by(Item.position))
+        item_text = '\n'.join(f'{item.day} / {item.time} / {item.title}' for item in items)
+        approval = db.get(Decision, row.id)
+        values = [row.id, student.get('name'), student.get('student_number'), student.get('class_name'),
+                  student.get('college'), student.get('grade'), student.get('major'), row.starts, row.ends,
+                  item_text, row.reason, statuses.get(row.status, (row.status, row.status))[int(english)],
+                  local_time(row.created), approval.approver_name if approval else '',
+                  local_time(approval.at) if approval else '', approval.opinion if approval else '']
+        writer.writerow([cell(value) for value in values])
+    return Response(output.getvalue().encode('utf-8-sig'), media_type='text/csv; charset=utf-8', headers={
+        'Content-Disposition': 'attachment; filename="leave-records.csv"',
     })
 
 

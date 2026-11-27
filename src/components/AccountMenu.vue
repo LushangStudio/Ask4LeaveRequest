@@ -1,4 +1,6 @@
 <script setup>
+import { t } from "../i18n.js";
+
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { apiUrl } from "../api.js";
 defineProps({ user: { type: Object, required: true }, busy: Boolean });
@@ -31,7 +33,7 @@ onBeforeUnmount(() => {
       ref="button"
       class="account-trigger"
       type="button"
-      aria-label="用户菜单"
+      :aria-label="t('用户菜单')"
       :aria-expanded="open"
       aria-controls="leave-account-menu"
       @click="open = !open"
@@ -52,12 +54,12 @@ onBeforeUnmount(() => {
         ><small
           >{{
             user.user_type ||
-            (user.role === "admin" ? "管理员" : "") ||
+            (user.role === "admin" ? t("管理员") : "") ||
             (user.role === "both"
-              ? "学生兼辅导员"
+              ? t("学生兼辅导员")
               : user.role === "counselor"
-                ? "辅导员"
-                : "学生")
+                ? t("辅导员")
+                : t("学生"))
           }}
           · {{ user.id }}</small
         ></span
@@ -70,7 +72,7 @@ onBeforeUnmount(() => {
         method="post"
       >
         <button class="danger" type="submit" :disabled="busy">
-          退出复旦UIS
+          {{ t("退出复旦UIS") }}
         </button>
       </form>
       <button
@@ -83,7 +85,7 @@ onBeforeUnmount(() => {
           emit('logout');
         "
       >
-        {{ user.auth_provider === "test" ? "退出测试登录" : "退出登录" }}
+        {{ user.auth_provider === "test" ? t("退出测试登录") : t("退出登录") }}
       </button>
     </div>
   </div>
